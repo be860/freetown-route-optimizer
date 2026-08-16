@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Freetown Route Optimiser (Prototype)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  body { margin:0; font-family:'Segoe UI', Arial, sans-serif; background:#f4f6f9; }
+  .app { max-width:900px; margin:40px auto; padding:0 20px; }
+  .navbar { background:#2E5FA3; color:white; padding:16px 24px; border-radius:8px 8px 0 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .navbar h1 { font-size:18px; margin:0; font-weight:600; }
+  .navbar span.tag { font-size:12px; opacity:0.9; }
+  .badge { display:inline-block; background:#2E7D4F; color:white; font-size:10.5px; padding:2px 8px; border-radius:10px; margin-left:8px; vertical-align:middle; }
+  .card { background:white; border:1px solid #e0e4ea; border-top:none; border-radius:0 0 8px 8px; padding:28px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
+  .form-row { display:flex; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+  .field { flex:1; min-width:150px; }
+  label { display:block; font-size:12.5px; color:#555; margin-bottom:6px; font-weight:600; }
+  select { width:100%; padding:10px 12px; border:1px solid #cfd6e0; border-radius:6px; font-size:14px; background:white; color:#222; box-sizing:border-box; }
+  .btn { background:#2E5FA3; color:white; border:none; padding:11px 22px; border-radius:6px; font-size:14px; font-weight:600; cursor:pointer; }
+  .btn:hover { background:#264d87; }
+  .btn:disabled { background:#9aa8bb; cursor:default; }
+  .results { margin-top:24px; border-top:1px dashed #dfe3ea; padding-top:20px; display:none; }
+  .result-grid { display:flex; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
+  .stat-box { flex:1; min-width:180px; background:#EAF1FB; border:1px solid #cfe0f5; border-radius:8px; padding:16px; }
+  .stat-box.demand { background:#F5F0E6; border-color:#e6d5b0; }
+  .stat-label { font-size:11.5px; color:#666; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px; }
+  .stat-value { font-size:24px; font-weight:700; color:#1a1a1a; }
+  .stat-sub { font-size:12px; color:#777; margin-top:4px; }
+  .route-box { background:#F8FAFC; border:1px solid #e0e4ea; border-radius:8px; padding:16px 18px; }
+  .route-path { font-size:14.5px; color:#1a1a1a; font-weight:600; line-height:1.9; }
+  .node-chip { display:inline-block; background:#2E5FA3; color:white; padding:3px 10px; border-radius:14px; font-size:12.5px; font-weight:600; margin:0 3px; }
+  .arrow { color:#999; margin:0 2px; }
+  .error-box { background:#FCEAEA; border:1px solid #e6b0b0; color:#8a2e2e; border-radius:8px; padding:14px 16px; font-size:13.5px; margin-top:16px; }
+  .footnote { font-size:11px; color:#999; margin-top:18px; text-align:center; }
+  .comparison { font-size:12.5px; color:#555; margin-top:10px; }
+  #map { height:420px; width:100%; border-radius:8px; margin-top:20px; border:1px solid #e0e4ea; }
+  .map-legend { display:flex; gap:18px; margin-top:8px; font-size:12px; color:#555; flex-wrap:wrap; }
+  .map-legend span { display:inline-flex; align-items:center; gap:6px; }
+  .swatch { display:inline-block; width:18px; height:0; border-top:4px solid; }
+  .swatch.dij { border-color:#2E5FA3; }
+  .swatch.astar { border-color:#d98a1f; border-top-style:dashed; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="navbar">
+    <h1>Freetown Route Optimiser <span class="badge">Prototype</span></h1>
+    <span class="tag">Demand-Aware Public Transport Routing</span>
+  </div>
+  <div class="card">
+    <div class="form-row">
+      <div class="field">
+        <label>ORIGIN</label>
+        <select id="origin">
+          {% for n in nodes %}<option value="{{ n }}" {% if n == "Waterloo" %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>DESTINATION</label>
+        <select id="destination">
+          {% for n in nodes %}<option value="{{ n }}" {% if n == "Freetown CBD" %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>TIME BAND</label>
+        <select id="time_band">
+          {% for t in time_bands %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>DAY TYPE</label>
+        <select id="day_type">
+          {% for d in day_types %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>MODE</label>
+        <select id="mode">
+          {% for m in modes %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="findBtn" onclick="findRoute()">Find Optimal Route</button>
+
+    <div id="errorBox" class="error-box" style="display:none;"></div>
+
+    <div id="map"></div>
+    <div class="map-legend">
+      <span><span class="swatch dij"></span>Dijkstra route</span>
+      <span><span class="swatch astar"></span>A* route (shown only when it differs)</span>
+    </div>
+
+    <div class="results" id="results">
+      <div class="result-grid">
+        <div class="stat-box demand">
+          <div class="stat-label">Predicted Demand</div>
+          <div class="stat-value" id="demandVal">--</div>
+          <div class="stat-sub">Random Forest model output</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Estimated Travel Time</div>
+          <div class="stat-value" id="timeVal">--</div>
+          <div class="stat-sub">Demand-weighted (Dijkstra)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Algorithm Comparison</div>
+          <div class="stat-value" style="font-size:18px;" id="algoVal">--</div>
+          <div class="stat-sub" id="algoSub">--</div>
+        </div>
+      </div>
+
+      <div class="route-box">
+        <div class="stat-label" style="margin-bottom:10px;">RECOMMENDED ROUTE</div>
+        <div class="route-path" id="routePath">--</div>
+      </div>
+      <div class="comparison" id="timingInfo"></div>
+    </div>
+
+    <div class="footnote">Proof-of-concept interface &mdash; runs locally, not deployed &middot; predictions from the actual trained Random Forest model on sample data</div>
+  </div>
+</div>
+
+<script>
+const COORDS = {{ coords_json|safe }};  // { "Waterloo": [lat, lon], ... }
+
+const map = L.map('map').setView([8.4657, -13.2317], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const nodeMarkers = {};
+for (const [name, latlon] of Object.entries(COORDS)) {
+  nodeMarkers[name] = L.circleMarker(latlon, {
+    radius: 6, color: '#2E5FA3', weight: 2, fillColor: '#fff', fillOpacity: 1
+  }).addTo(map).bindPopup(name);
+}
+
+let dijLayer = null;
+let astarLayer = null;
+
+function clearRouteLayers() {
+  if (dijLayer) { map.removeLayer(dijLayer); dijLayer = null; }
+  if (astarLayer) { map.removeLayer(astarLayer); astarLayer = null; }
+}
+
+function drawRoute(dijPath, astarPath, pathsMatch) {
+  clearRouteLayers();
+
+  const dijLatLngs = dijPath.map(n => COORDS[n]);
+  dijLayer = L.polyline(dijLatLngs, { color: '#2E5FA3', weight: 5, opacity: 0.85 }).addTo(map);
+
+  let bounds = L.latLngBounds(dijLatLngs);
+
+  if (!pathsMatch) {
+    const astarLatLngs = astarPath.map(n => COORDS[n]);
+    astarLayer = L.polyline(astarLatLngs, {
+      color: '#d98a1f', weight: 4, opacity: 0.85, dashArray: '8 8'
+    }).addTo(map);
+    bounds = bounds.extend(astarLatLngs);
+  }
+
+  map.fitBounds(bounds, { padding: [30, 30] });
+}
+
+async function findRoute() {
+  const btn = document.getElementById('findBtn');
+  const origin = document.getElementById('origin').value;
+  const destination = document.getElementById('destination').value;
+  const time_band = document.getElementById('time_band').value;
+  const day_type = document.getElementById('day_type').value;
+  const mode = document.getElementById('mode').value;
+
+  const errorBox = document.getElementById('errorBox');
+  const results = document.getElementById('results');
+  errorBox.style.display = 'none';
+  results.style.display = 'none';
+
+  if (origin === destination) {
+    errorBox.textContent = 'Origin and destination must be different.';
+    errorBox.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Calculating...';
+
+  try {
+    const params = new URLSearchParams({ origin, destination, time_band, day_type, mode });
+    const resp = await fetch('/api/route?' + params.toString());
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      errorBox.textContent = data.error || 'No route could be found between these points.';
+      errorBox.style.display = 'block';
+      return;
+    }
+
+    document.getElementById('demandVal').textContent = data.predicted_demand + ' / 100';
+    document.getElementById('timeVal').textContent = data.dijkstra_length_min + ' min';
+    document.getElementById('algoVal').textContent = data.paths_match ? 'Dijkstra = A*' : 'Dijkstra \u2260 A*';
+    document.getElementById('algoSub').textContent = data.paths_match ? 'Both returned identical path' : 'Paths differ \u2014 see details below';
+
+    const pathHtml = data.dijkstra_path.map(n => '<span class="node-chip">' + n + '</span>').join('<span class="arrow">\u2192</span>');
+    document.getElementById('routePath').innerHTML = pathHtml;
+
+    document.getElementById('timingInfo').textContent =
+      'Dijkstra: ' + data.dijkstra_length_min + ' min (' + data.dijkstra_time_ms + ' ms) | ' +
+      'A*: ' + data.astar_length_min + ' min (' + data.astar_time_ms + ' ms)';
+
+    drawRoute(data.dijkstra_path, data.astar_path, data.paths_match);
+
+    results.style.display = 'block';
+  } catch (e) {
+    errorBox.textContent = 'Request failed: ' + e.message;
+    errorBox.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Find Optimal Route';
+  }
+}
+</script>
+</body>
+</html>
