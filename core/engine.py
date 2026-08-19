@@ -11,6 +11,7 @@ prototype.py script, so results are reproducible and consistent with the
 numbers reported in Chapter Four.
 """
 import os
+import json
 import math
 import time
 import numpy as np
@@ -21,28 +22,37 @@ from sklearn.preprocessing import OneHotEncoder
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_PATH = os.path.join(BASE_DIR, "data", "sample_demand_dataset.csv")
+ROAD_NETWORK_PATH = os.path.join(BASE_DIR, "data", "road_network.json")
 
 # ---------------------------------------------------------------------------
-# Real-world coordinates (lat, lon) for each node, sourced from actual
-# Freetown, Sierra Leone geography rather than an abstract grid. "Tombo
-# Junction" is modelled at the Hastings/Jui waypoint on the Waterloo-Freetown
-# highway (not the coastal village of Tombo itself), matching how it is used
-# in the route network below.
+# Road network: node coordinates and edge geometry are no longer hand-guessed
+# (straight-line distance x an assumed circuity factor). They are sourced
+# from data/road_network.json, which was built by (1) geocoding every node
+# name against OpenStreetMap/Nominatim to get its real-world (lat, lon), and
+# (2) requesting the actual driving route between each connected pair from
+# OSRM (router.project-osrm.org) to get the real road distance and the
+# road-snapped polyline geometry (see the network-build note in README).
+# Travel time per edge still uses a corridor-specific average speed (public
+# transport is slower than free-flow car traffic due to stops/congestion),
+# but it is now applied to the real routed road distance instead of an
+# estimated one, and the map draws the roads actually driven rather than a
+# straight line between two points.
 # ---------------------------------------------------------------------------
-COORDS = {
-    "Waterloo": (8.3384, -13.0730),
-    "Tombo Junction": (8.3760, -13.1190),
-    "Freetown CBD": (8.4840, -13.2299),   # Cotton Tree / State House
-    "Wellington": (8.4694, -13.1697),
-    "Calaba Town": (8.4590, -13.1490),
-    "Congo Cross": (8.4757, -13.2454),
-    "Lumley": (8.4646, -13.2833),
-    "Aberdeen": (8.4885, -13.2916),
-    "East End": (8.4870, -13.2080),
-    "Kissy": (8.4826, -13.1875),
-    "Hill Station": (8.4650, -13.2500),
-    "Regent": (8.4380, -13.2270),
-}
+with open(ROAD_NETWORK_PATH, encoding="utf-8") as _f:
+    _ROAD_NETWORK = json.load(_f)
+
+COORDS = {name: tuple(latlon) for name, latlon in _ROAD_NETWORK["nodes"].items()}
+
+# Keyed both directions so path traversal in either direction can find geometry.
+EDGE_GEOMETRY = {}
+for _e in _ROAD_NETWORK["edges"]:
+    EDGE_GEOMETRY[(_e["u"], _e["v"])] = _e["geometry"]
+    EDGE_GEOMETRY[(_e["v"], _e["u"])] = list(reversed(_e["geometry"]))
+
+EDGES = [(_e["u"], _e["v"], _e["base_time_min"]) for _e in _ROAD_NETWORK["edges"]]
+EDGE_DISTANCE_KM = {(_e["u"], _e["v"]): _e["distance_km"] for _e in _ROAD_NETWORK["edges"]}
+for _e in _ROAD_NETWORK["edges"]:
+    EDGE_DISTANCE_KM[(_e["v"], _e["u"])] = _e["distance_km"]
 
 
 def haversine_km(a, b):
@@ -62,48 +72,17 @@ def haversine_km(a, b):
 # overestimates the true cost (admissibility).
 MAX_ROAD_SPEED_KMH = 32
 
-# ---------------------------------------------------------------------------
-# Network graph: 5 representative Freetown corridors. Each edge's travel
-# time is derived from the real road distance between its endpoints (great-
-# circle distance x a circuity factor approximating actual road curvature)
-# divided by a realistic average speed for that corridor type: faster on the
-# Waterloo-Freetown highway, slower through congested inner-city roads and
-# winding hill roads up to Hill Station/Regent.
-# ---------------------------------------------------------------------------
-_EDGE_SPECS = [
-    # (u, v, avg speed km/h, road circuity factor vs. straight-line distance)
-    ("Waterloo", "Tombo Junction", 32, 1.25),
-    ("Tombo Junction", "Freetown CBD", 28, 1.30),
-    ("Freetown CBD", "Wellington", 16, 1.30),
-    ("Wellington", "Calaba Town", 17, 1.25),
-    ("Freetown CBD", "Congo Cross", 15, 1.20),
-    ("Congo Cross", "Lumley", 18, 1.20),
-    ("Lumley", "Aberdeen", 17, 1.20),
-    ("Wellington", "East End", 16, 1.25),
-    ("East End", "Kissy", 15, 1.20),
-    ("Kissy", "Wellington", 15, 1.20),
-    ("Freetown CBD", "Hill Station", 20, 1.30),
-    ("Hill Station", "Regent", 20, 1.35),
-    # Direct roads missing from the original 5-corridor sketch: these are
-    # real, short links that were previously forcing large detours (e.g.
-    # Hill Station -> Lumley routing all the way via Freetown CBD + Congo
-    # Cross for a trip that's actually a short hop down the Spur Road).
-    ("Hill Station", "Lumley", 22, 1.40),      # Spur Road (winding hill descent)
-    ("Freetown CBD", "East End", 13, 1.15),    # Kissy Street / Fourah Bay Road
-    ("Congo Cross", "Hill Station", 15, 1.20), # King Harman Road
-]
+
+def path_geometry(path):
+    """Concatenate real road-snapped edge geometry along a node path."""
+    coords = [list(COORDS[path[0]])]
+    for u, v in zip(path, path[1:]):
+        coords.extend(EDGE_GEOMETRY[(u, v)][1:])
+    return coords
 
 
-def _build_edges():
-    edges = []
-    for u, v, speed, circuity in _EDGE_SPECS:
-        road_km = haversine_km(COORDS[u], COORDS[v]) * circuity
-        minutes = road_km / speed * 60
-        edges.append((u, v, round(minutes, 1)))
-    return edges
-
-
-EDGES = _build_edges()
+def path_distance_km(path):
+    return round(sum(EDGE_DISTANCE_KM[(u, v)] for u, v in zip(path, path[1:])), 2)
 
 ROUTES = {
     "R1": ("Waterloo", "Freetown CBD", "Waterloo - Tombo Junction - Freetown (city centre)"),
@@ -197,9 +176,13 @@ class Engine:
             "dijkstra_path": dij_path,
             "dijkstra_length_min": round(dij_len, 1),
             "dijkstra_time_ms": round(dij_ms, 4),
+            "dijkstra_geometry": path_geometry(dij_path),
+            "dijkstra_distance_km": path_distance_km(dij_path),
             "astar_path": astar_path,
             "astar_length_min": round(astar_len, 1),
             "astar_time_ms": round(astar_ms, 4),
+            "astar_geometry": path_geometry(astar_path),
+            "astar_distance_km": path_distance_km(astar_path),
             "paths_match": dij_path == astar_path,
         }
 

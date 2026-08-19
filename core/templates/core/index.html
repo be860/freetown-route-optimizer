@@ -1,140 +1,326 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Freetown Route Optimiser (Prototype)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freetown Route Optimiser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  body { margin:0; font-family:'Segoe UI', Arial, sans-serif; background:#f4f6f9; }
-  .app { max-width:900px; margin:40px auto; padding:0 20px; }
-  .navbar { background:#2E5FA3; color:white; padding:16px 24px; border-radius:8px 8px 0 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; }
-  .navbar h1 { font-size:18px; margin:0; font-weight:600; }
-  .navbar span.tag { font-size:12px; opacity:0.9; }
-  .badge { display:inline-block; background:#2E7D4F; color:white; font-size:10.5px; padding:2px 8px; border-radius:10px; margin-left:8px; vertical-align:middle; }
-  .card { background:white; border:1px solid #e0e4ea; border-top:none; border-radius:0 0 8px 8px; padding:28px; box-shadow:0 2px 8px rgba(0,0,0,0.04); }
-  .form-row { display:flex; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
-  .field { flex:1; min-width:150px; }
-  label { display:block; font-size:12.5px; color:#555; margin-bottom:6px; font-weight:600; }
-  select { width:100%; padding:10px 12px; border:1px solid #cfd6e0; border-radius:6px; font-size:14px; background:white; color:#222; box-sizing:border-box; }
-  .btn { background:#2E5FA3; color:white; border:none; padding:11px 22px; border-radius:6px; font-size:14px; font-weight:600; cursor:pointer; }
-  .btn:hover { background:#264d87; }
-  .btn:disabled { background:#9aa8bb; cursor:default; }
-  .results { margin-top:24px; border-top:1px dashed #dfe3ea; padding-top:20px; display:none; }
-  .result-grid { display:flex; gap:16px; margin-bottom:16px; flex-wrap:wrap; }
-  .stat-box { flex:1; min-width:180px; background:#EAF1FB; border:1px solid #cfe0f5; border-radius:8px; padding:16px; }
-  .stat-box.demand { background:#F5F0E6; border-color:#e6d5b0; }
-  .stat-label { font-size:11.5px; color:#666; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px; }
-  .stat-value { font-size:24px; font-weight:700; color:#1a1a1a; }
-  .stat-sub { font-size:12px; color:#777; margin-top:4px; }
-  .route-box { background:#F8FAFC; border:1px solid #e0e4ea; border-radius:8px; padding:16px 18px; }
-  .route-path { font-size:14.5px; color:#1a1a1a; font-weight:600; line-height:1.9; }
-  .node-chip { display:inline-block; background:#2E5FA3; color:white; padding:3px 10px; border-radius:14px; font-size:12.5px; font-weight:600; margin:0 3px; }
-  .arrow { color:#999; margin:0 2px; }
-  .error-box { background:#FCEAEA; border:1px solid #e6b0b0; color:#8a2e2e; border-radius:8px; padding:14px 16px; font-size:13.5px; margin-top:16px; }
-  .footnote { font-size:11px; color:#999; margin-top:18px; text-align:center; }
-  .comparison { font-size:12.5px; color:#555; margin-top:10px; }
-  #map { height:420px; width:100%; border-radius:8px; margin-top:20px; border:1px solid #e0e4ea; }
-  .map-legend { display:flex; gap:18px; margin-top:8px; font-size:12px; color:#555; flex-wrap:wrap; }
-  .map-legend span { display:inline-flex; align-items:center; gap:6px; }
-  .swatch { display:inline-block; width:18px; height:0; border-top:4px solid; }
-  .swatch.dij { border-color:#2E5FA3; }
-  .swatch.astar { border-color:#d98a1f; border-top-style:dashed; }
+  :root{
+    --bg:#f2f4f8; --bg-grad-a:#eef2fb; --bg-grad-b:#f6f3fb;
+    --surface:#ffffff; --surface-alt:#f7f9fc;
+    --border:#e3e7ef; --border-soft:#edf0f6;
+    --text:#151a26; --text-dim:#5b6473; --text-faint:#8a93a3;
+    --brand:#3457d5; --brand-dark:#2540a8; --brand-light:#eef1fd;
+    --accent:#e2932e; --good:#1f9d63; --bad:#d84a4a;
+    --shadow:0 1px 2px rgba(20,25,40,.04), 0 8px 24px -8px rgba(20,25,40,.08);
+    --shadow-lg:0 12px 40px -12px rgba(20,25,40,.18);
+    --radius:16px; --radius-sm:10px;
+  }
+  [data-theme="dark"]{
+    --bg:#0c0e14; --bg-grad-a:#0d1020; --bg-grad-b:#0a0c14;
+    --surface:#141824; --surface-alt:#191e2c;
+    --border:#262c3d; --border-soft:#1e2333;
+    --text:#e9edf7; --text-dim:#a3aabd; --text-faint:#6c7387;
+    --brand:#6c8cff; --brand-dark:#5473e8; --brand-light:#1a2140;
+    --accent:#f0a94e; --good:#3cc98a; --bad:#f0685f;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -8px rgba(0,0,0,.5);
+    --shadow-lg:0 20px 60px -12px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:'Inter',-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, var(--bg-grad-a), transparent),
+      radial-gradient(1000px 500px at 100% 0%, var(--bg-grad-b), transparent),
+      var(--bg);
+    color:var(--text); min-height:100vh;
+  }
+  .topbar{
+    position:sticky; top:0; z-index:50; backdrop-filter:blur(10px);
+    background:color-mix(in srgb, var(--surface) 78%, transparent);
+    border-bottom:1px solid var(--border-soft);
+  }
+  .topbar-inner{
+    max-width:1180px; margin:0 auto; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    width:36px; height:36px; border-radius:10px; flex:none;
+    background:linear-gradient(135deg, var(--brand), #7fa0ff);
+    display:flex; align-items:center; justify-content:center; box-shadow:var(--shadow);
+  }
+  .brand-mark svg{width:19px; height:19px;}
+  .brand h1{font-size:15.5px; margin:0; font-weight:700; letter-spacing:-.01em;}
+  .brand .sub{font-size:11.5px; color:var(--text-faint); font-weight:500;}
+  .theme-toggle{
+    width:38px; height:38px; border-radius:10px; border:1px solid var(--border);
+    background:var(--surface-alt); color:var(--text-dim); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; transition:.15s;
+  }
+  .theme-toggle:hover{color:var(--text); border-color:var(--brand);}
+  .theme-toggle svg{width:17px; height:17px;}
+
+  .app{max-width:1180px; margin:0 auto; padding:28px 24px 60px;}
+  .grid{display:grid; grid-template-columns:360px 1fr; gap:20px; align-items:start;}
+  @media (max-width:920px){ .grid{grid-template-columns:1fr;} }
+
+  .panel{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:22px;
+  }
+  .panel-title{font-size:12px; font-weight:700; color:var(--text-faint); text-transform:uppercase; letter-spacing:.06em; margin:0 0 16px;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px; font-weight:600;}
+  select{
+    width:100%; padding:11px 12px; border:1.5px solid var(--border); border-radius:var(--radius-sm);
+    font-size:13.5px; background:var(--surface-alt); color:var(--text); font-family:inherit;
+    appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238a93a3' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 12px center;
+    transition:.15s;
+  }
+  select:focus{outline:none; border-color:var(--brand); box-shadow:0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);}
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+
+  .btn{
+    width:100%; background:linear-gradient(135deg, var(--brand), var(--brand-dark)); color:#fff; border:none;
+    padding:13px 20px; border-radius:var(--radius-sm); font-size:14px; font-weight:700; cursor:pointer;
+    box-shadow:0 6px 18px -6px color-mix(in srgb, var(--brand) 60%, transparent);
+    transition:.15s; margin-top:4px; display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn:hover{transform:translateY(-1px); box-shadow:0 10px 22px -6px color-mix(in srgb, var(--brand) 65%, transparent);}
+  .btn:disabled{background:var(--text-faint); box-shadow:none; cursor:default; transform:none;}
+  .btn svg{width:15px; height:15px;}
+  .spinner{width:15px; height:15px; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .error-box{
+    background:color-mix(in srgb, var(--bad) 10%, var(--surface)); border:1px solid color-mix(in srgb, var(--bad) 35%, var(--border));
+    color:var(--bad); border-radius:var(--radius-sm); padding:12px 14px; font-size:13px; margin-top:14px; display:none;
+  }
+
+  .map-wrap{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:10px; margin-bottom:20px;
+  }
+  #map{height:500px; width:100%; border-radius:calc(var(--radius) - 6px);}
+  .leaflet-container{background:var(--surface-alt); font-family:inherit;}
+  .map-legend{display:flex; gap:18px; padding:12px 10px 4px; font-size:12px; color:var(--text-dim); flex-wrap:wrap;}
+  .map-legend span{display:inline-flex; align-items:center; gap:6px;}
+  .swatch{display:inline-block; width:18px; height:0; border-top:3.5px solid;}
+  .swatch.net{border-color:var(--text-faint); opacity:.5;}
+  .swatch.dij{border-color:var(--brand);}
+  .swatch.astar{border-color:var(--accent); border-top-style:dashed;}
+  .node-pin{
+    background:var(--surface); border:2px solid var(--brand); color:var(--text); font-weight:700; font-size:10.5px;
+    border-radius:20px; padding:3px 9px; white-space:nowrap; box-shadow:var(--shadow); font-family:'Inter',sans-serif;
+  }
+
+  .results{display:none;}
+  .result-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:16px;}
+  @media (max-width:700px){ .result-grid{grid-template-columns:1fr 1fr;} }
+  .stat-box{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px;
+    box-shadow:var(--shadow);
+  }
+  .stat-box.demand{background:linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface));}
+  .stat-box.time{background:linear-gradient(160deg, color-mix(in srgb, var(--brand) 8%, var(--surface)), var(--surface));}
+  .stat-label{font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.05em; margin-bottom:8px; font-weight:700;}
+  .stat-value{font-size:25px; font-weight:800; color:var(--text); letter-spacing:-.02em; font-family:'JetBrains Mono',monospace;}
+  .stat-sub{font-size:12px; color:var(--text-faint); margin-top:5px;}
+
+  .route-box{
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px;
+    box-shadow:var(--shadow); margin-bottom:14px;
+  }
+  .route-path{font-size:14px; color:var(--text); font-weight:600; line-height:2.4; display:flex; flex-wrap:wrap; align-items:center; gap:2px;}
+  .node-chip{
+    display:inline-block; background:var(--brand-light); color:var(--brand); border:1px solid color-mix(in srgb, var(--brand) 30%, transparent);
+    padding:5px 12px; border-radius:20px; font-size:12.5px; font-weight:700;
+  }
+  .arrow{color:var(--text-faint); margin:0 1px; font-size:13px;}
+
+  .timing-strip{
+    display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--text-dim);
+    background:var(--surface-alt); border:1px solid var(--border-soft); border-radius:var(--radius-sm); padding:10px 14px;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .timing-strip b{color:var(--text); font-weight:700;}
+
+  .footnote{font-size:11.5px; color:var(--text-faint); margin-top:26px; text-align:center; line-height:1.7;}
+  .footnote a{color:var(--text-faint);}
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="navbar">
-    <h1>Freetown Route Optimiser <span class="badge">Prototype</span></h1>
-    <span class="tag">Demand-Aware Public Transport Routing</span>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+      </div>
+      <div>
+        <h1>Freetown Route Optimiser</h1>
+        <div class="sub">Demand-aware public transport routing &middot; live road network</div>
+      </div>
+    </div>
+    <button class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle theme">
+      <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg>
+    </button>
   </div>
-  <div class="card">
-    <div class="form-row">
+</div>
+
+<div class="app">
+  <div class="grid">
+
+    <div class="panel">
+      <div class="panel-title">Plan a trip</div>
+
       <div class="field">
-        <label>ORIGIN</label>
+        <label>Origin</label>
         <select id="origin">
           {% for n in nodes %}<option value="{{ n }}" {% if n == "Waterloo" %}selected{% endif %}>{{ n }}</option>{% endfor %}
         </select>
       </div>
       <div class="field">
-        <label>DESTINATION</label>
+        <label>Destination</label>
         <select id="destination">
           {% for n in nodes %}<option value="{{ n }}" {% if n == "Freetown CBD" %}selected{% endif %}>{{ n }}</option>{% endfor %}
         </select>
       </div>
-      <div class="field">
-        <label>TIME BAND</label>
-        <select id="time_band">
-          {% for t in time_bands %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-        </select>
+      <div class="field-row">
+        <div class="field">
+          <label>Time band</label>
+          <select id="time_band">
+            {% for t in time_bands %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>Day type</label>
+          <select id="day_type">
+            {% for d in day_types %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+          </select>
+        </div>
       </div>
       <div class="field">
-        <label>DAY TYPE</label>
-        <select id="day_type">
-          {% for d in day_types %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label>MODE</label>
+        <label>Mode</label>
         <select id="mode">
           {% for m in modes %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
         </select>
       </div>
-    </div>
-    <button class="btn" id="findBtn" onclick="findRoute()">Find Optimal Route</button>
 
-    <div id="errorBox" class="error-box" style="display:none;"></div>
+      <button class="btn" id="findBtn" onclick="findRoute()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        Find optimal route
+      </button>
 
-    <div id="map"></div>
-    <div class="map-legend">
-      <span><span class="swatch dij"></span>Dijkstra route</span>
-      <span><span class="swatch astar"></span>A* route (shown only when it differs)</span>
+      <div id="errorBox" class="error-box"></div>
     </div>
 
-    <div class="results" id="results">
-      <div class="result-grid">
-        <div class="stat-box demand">
-          <div class="stat-label">Predicted Demand</div>
-          <div class="stat-value" id="demandVal">--</div>
-          <div class="stat-sub">Random Forest model output</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Estimated Travel Time</div>
-          <div class="stat-value" id="timeVal">--</div>
-          <div class="stat-sub">Demand-weighted (Dijkstra)</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-label">Algorithm Comparison</div>
-          <div class="stat-value" style="font-size:18px;" id="algoVal">--</div>
-          <div class="stat-sub" id="algoSub">--</div>
+    <div>
+      <div class="map-wrap">
+        <div id="map"></div>
+        <div class="map-legend">
+          <span><span class="swatch net"></span>Road network</span>
+          <span><span class="swatch dij"></span>Dijkstra route</span>
+          <span><span class="swatch astar"></span>A* route (shown only when it differs)</span>
         </div>
       </div>
 
-      <div class="route-box">
-        <div class="stat-label" style="margin-bottom:10px;">RECOMMENDED ROUTE</div>
-        <div class="route-path" id="routePath">--</div>
-      </div>
-      <div class="comparison" id="timingInfo"></div>
-    </div>
+      <div class="results" id="results">
+        <div class="result-grid">
+          <div class="stat-box demand">
+            <div class="stat-label">Predicted demand</div>
+            <div class="stat-value" id="demandVal">--</div>
+            <div class="stat-sub">Random Forest model output</div>
+          </div>
+          <div class="stat-box time">
+            <div class="stat-label">Travel time</div>
+            <div class="stat-value" id="timeVal">--</div>
+            <div class="stat-sub" id="distSub">Demand-weighted (Dijkstra)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Algorithm check</div>
+            <div class="stat-value" style="font-size:17px;" id="algoVal">--</div>
+            <div class="stat-sub" id="algoSub">--</div>
+          </div>
+        </div>
 
-    <div class="footnote">Proof-of-concept interface &mdash; runs locally, not deployed &middot; predictions from the actual trained Random Forest model on sample data</div>
+        <div class="route-box">
+          <div class="stat-label" style="margin-bottom:12px;">Recommended route</div>
+          <div class="route-path" id="routePath">--</div>
+        </div>
+
+        <div class="timing-strip" id="timingInfo"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &middot;
+    tiles by <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a> &middot;
+    routes road-snapped via <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> &middot;
+    predictions from a trained Random Forest model on sample data
   </div>
 </div>
 
 <script>
-const COORDS = {{ coords_json|safe }};  // { "Waterloo": [lat, lon], ... }
+const COORDS = {{ coords_json|safe }};        // { "Waterloo": [lat, lon], ... }
+const NETWORK_EDGES = {{ network_edges_json|safe }}; // [{u, v, geometry:[[lat,lon],...]}, ...]
 
-const map = L.map('map').setView([8.4657, -13.2317], 12);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-}).addTo(map);
+// ---- theme ----
+const root = document.documentElement;
+const themeToggle = document.getElementById('themeToggle');
+const themeIcon = document.getElementById('themeIcon');
+const SUN = '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8L6 18M18 6l1.8-1.8"/>';
+const MOON = '<path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"/>';
+
+function applyTheme(t){
+  root.setAttribute('data-theme', t);
+  themeIcon.innerHTML = t === 'dark' ? SUN : MOON;
+  localStorage.setItem('froptTheme', t);
+  if (window.__setTileTheme) window.__setTileTheme(t);
+}
+applyTheme(localStorage.getItem('froptTheme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+themeToggle.addEventListener('click', () => {
+  applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+});
+
+// ---- map ----
+const map = L.map('map', { zoomControl: true }).setView([8.4657, -13.2317], 12);
+
+const lightTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  maxZoom: 20, subdomains: 'abcd',
+  attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+});
+const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/dark_matter/{z}/{x}/{y}{r}.png', {
+  maxZoom: 20, subdomains: 'abcd',
+  attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+});
+let currentTiles = null;
+window.__setTileTheme = (t) => {
+  if (currentTiles) map.removeLayer(currentTiles);
+  currentTiles = (t === 'dark' ? darkTiles : lightTiles);
+  currentTiles.addTo(map);
+};
+window.__setTileTheme(root.getAttribute('data-theme'));
+
+// Faint underlay of the full known road network, using real road geometry.
+const networkLayer = L.layerGroup(
+  NETWORK_EDGES.map(e => L.polyline(e.geometry, { color: '#8a93a3', weight: 3, opacity: 0.35 }))
+).addTo(map);
 
 const nodeMarkers = {};
 for (const [name, latlon] of Object.entries(COORDS)) {
   nodeMarkers[name] = L.circleMarker(latlon, {
-    radius: 6, color: '#2E5FA3', weight: 2, fillColor: '#fff', fillOpacity: 1
-  }).addTo(map).bindPopup(name);
+    radius: 6, color: '#3457d5', weight: 2, fillColor: '#fff', fillOpacity: 1
+  }).addTo(map).bindTooltip(name, { permanent: false, direction: 'top', className: 'node-pin' });
 }
 
 let dijLayer = null;
@@ -145,23 +331,20 @@ function clearRouteLayers() {
   if (astarLayer) { map.removeLayer(astarLayer); astarLayer = null; }
 }
 
-function drawRoute(dijPath, astarPath, pathsMatch) {
+function drawRoute(dijGeom, astarGeom, pathsMatch) {
   clearRouteLayers();
 
-  const dijLatLngs = dijPath.map(n => COORDS[n]);
-  dijLayer = L.polyline(dijLatLngs, { color: '#2E5FA3', weight: 5, opacity: 0.85 }).addTo(map);
-
-  let bounds = L.latLngBounds(dijLatLngs);
+  dijLayer = L.polyline(dijGeom, { color: '#3457d5', weight: 5.5, opacity: 0.95, lineCap: 'round' }).addTo(map);
+  let bounds = L.latLngBounds(dijGeom);
 
   if (!pathsMatch) {
-    const astarLatLngs = astarPath.map(n => COORDS[n]);
-    astarLayer = L.polyline(astarLatLngs, {
-      color: '#d98a1f', weight: 4, opacity: 0.85, dashArray: '8 8'
+    astarLayer = L.polyline(astarGeom, {
+      color: '#e2932e', weight: 4, opacity: 0.9, dashArray: '9 7', lineCap: 'round'
     }).addTo(map);
-    bounds = bounds.extend(astarLatLngs);
+    bounds = bounds.extend(astarGeom);
   }
 
-  map.fitBounds(bounds, { padding: [30, 30] });
+  map.fitBounds(bounds, { padding: [40, 40] });
 }
 
 async function findRoute() {
@@ -175,7 +358,6 @@ async function findRoute() {
   const errorBox = document.getElementById('errorBox');
   const results = document.getElementById('results');
   errorBox.style.display = 'none';
-  results.style.display = 'none';
 
   if (origin === destination) {
     errorBox.textContent = 'Origin and destination must be different.';
@@ -183,8 +365,9 @@ async function findRoute() {
     return;
   }
 
+  const originalHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = 'Calculating...';
+  btn.innerHTML = '<span class="spinner"></span> Calculating...';
 
   try {
     const params = new URLSearchParams({ origin, destination, time_band, day_type, mode });
@@ -199,17 +382,18 @@ async function findRoute() {
 
     document.getElementById('demandVal').textContent = data.predicted_demand + ' / 100';
     document.getElementById('timeVal').textContent = data.dijkstra_length_min + ' min';
-    document.getElementById('algoVal').textContent = data.paths_match ? 'Dijkstra = A*' : 'Dijkstra \u2260 A*';
-    document.getElementById('algoSub').textContent = data.paths_match ? 'Both returned identical path' : 'Paths differ \u2014 see details below';
+    document.getElementById('distSub').textContent = data.dijkstra_distance_km + ' km &middot; demand-weighted (Dijkstra)'.replace('&middot;', '·');
+    document.getElementById('algoVal').textContent = data.paths_match ? 'Dijkstra = A*' : 'Dijkstra ≠ A*';
+    document.getElementById('algoSub').textContent = data.paths_match ? 'Both returned identical path' : 'Paths differ — see map';
 
-    const pathHtml = data.dijkstra_path.map(n => '<span class="node-chip">' + n + '</span>').join('<span class="arrow">\u2192</span>');
+    const pathHtml = data.dijkstra_path.map(n => '<span class="node-chip">' + n + '</span>').join('<span class="arrow">→</span>');
     document.getElementById('routePath').innerHTML = pathHtml;
 
-    document.getElementById('timingInfo').textContent =
-      'Dijkstra: ' + data.dijkstra_length_min + ' min (' + data.dijkstra_time_ms + ' ms) | ' +
-      'A*: ' + data.astar_length_min + ' min (' + data.astar_time_ms + ' ms)';
+    document.getElementById('timingInfo').innerHTML =
+      'Dijkstra: <b>' + data.dijkstra_length_min + ' min</b> / ' + data.dijkstra_distance_km + ' km (' + data.dijkstra_time_ms + ' ms)&nbsp; &middot; &nbsp;' +
+      'A*: <b>' + data.astar_length_min + ' min</b> / ' + data.astar_distance_km + ' km (' + data.astar_time_ms + ' ms)';
 
-    drawRoute(data.dijkstra_path, data.astar_path, data.paths_match);
+    drawRoute(data.dijkstra_geometry, data.astar_geometry, data.paths_match);
 
     results.style.display = 'block';
   } catch (e) {
@@ -217,7 +401,7 @@ async function findRoute() {
     errorBox.style.display = 'block';
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Find Optimal Route';
+    btn.innerHTML = originalHtml;
   }
 }
 </script>

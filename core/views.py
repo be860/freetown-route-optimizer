@@ -3,13 +3,19 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from .engine import get_engine, ROUTES, COORDS, TIME_BANDS, DAY_TYPES, MODES
+from .engine import get_engine, ROUTES, COORDS, EDGES, EDGE_GEOMETRY, TIME_BANDS, DAY_TYPES, MODES
 
 
 def index(request):
     nodes = sorted(COORDS.keys())
     # (lat, lon) tuples -> [lat, lon] lists for Leaflet
     coords_json = json.dumps({name: list(latlon) for name, latlon in COORDS.items()})
+    # Real road-snapped geometry for every corridor in the network, so the
+    # map can render the full network (not just the selected route) using
+    # actual road paths instead of straight lines between nodes.
+    network_edges_json = json.dumps([
+        {"u": u, "v": v, "geometry": EDGE_GEOMETRY[(u, v)]} for u, v, _ in EDGES
+    ])
     context = {
         "nodes": nodes,
         "time_bands": TIME_BANDS,
@@ -17,6 +23,7 @@ def index(request):
         "modes": MODES,
         "routes": ROUTES,
         "coords_json": coords_json,
+        "network_edges_json": network_edges_json,
     }
     return render(request, "core/index.html", context)
 
